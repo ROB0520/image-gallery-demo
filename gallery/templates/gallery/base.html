@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+{% load static gallery_extras %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ app_name|default:'Gallery' }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#4f46e5', 600: '#4338ca', 700: '#3730a3', 800: '#1e1b4b' }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col">
+
+    {% block header %}
+    <!-- ── Header ── -->
+    <header class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-gray-100">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
+            <a href="{% url 'gallery-list' %}" class="flex items-center gap-2 no-underline">
+                <svg class="w-6 h-6 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z"/>
+                </svg>
+                <span class="text-lg font-bold text-gray-900">{{ app_name|default:'Gallery' }}</span>
+            </a>
+
+            <nav class="flex items-center gap-1">
+                <a href="{% url 'gallery-list' %}"
+                   class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors no-underline {% if request.path == '/' %}bg-brand-50 text-brand-600{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+                    Gallery
+                </a>
+                <a href="{% url 'upload-page' %}"
+                   class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors no-underline {% if '/upload' in request.path %}bg-brand-50 text-brand-600{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+                    Upload
+                </a>
+            </nav>
+        </div>
+    </header>
+    {% endblock %}
+
+    {% block statsbar %}
+    <!-- ── Stats bar ── -->
+    {% if stats %}
+    <div class="bg-white border-b border-gray-100">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center gap-3 text-sm text-gray-500">
+            <span>{{ stats.count }} image{{ stats.count|pluralize }}</span>
+            <span class="w-1 h-1 rounded-full bg-gray-300"></span>
+            <span>{{ stats.total_size|format_bytes }} total</span>
+            {% if app_env != 'production' %}
+            <span class="w-1 h-1 rounded-full bg-gray-300"></span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">Dev mode</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+    {% endblock %}
+
+    {% block db_banner %}
+    <!-- ── DB offline banner ── -->
+    {% if not db_ready %}
+    <div class="bg-amber-50 border-b border-amber-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 text-sm text-amber-700 flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+            </svg>
+            <span>Database unavailable — running in file-only mode.</span>
+        </div>
+    </div>
+    {% endif %}
+    {% endblock %}
+
+    {% block flash %}
+    <!-- ── Flash messages ── -->
+    {% if flash %}
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-4" id="flash-message">
+        <div class="px-4 py-3 rounded-lg text-sm font-medium flex items-center gap-2
+            {% if flash.type == 'success' %}bg-green-50 text-green-700 border border-green-200
+            {% else %}bg-red-50 text-red-700 border border-red-200{% endif %}">
+            {% if flash.type == 'success' %}
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            {% else %}
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+            {% endif %}
+            <span>{{ flash.message }}</span>
+            <button onclick="this.parentElement.parentElement.remove()" class="ml-auto text-current opacity-60 hover:opacity-100 transition-opacity cursor-pointer">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+    {% endif %}
+    {% endblock %}
+
+    {% block main %}
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-1 w-full">
+        {% block content %}{% endblock %}
+    </main>
+    {% endblock %}
+
+    {% block footer %}
+    <!-- ── Footer ── -->
+    <footer class="border-t border-gray-100 bg-white mt-auto">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-12 flex items-center justify-between text-xs text-gray-400">
+            <span>&copy; {% now 'Y' %} {{ app_name|default:'Gallery' }}</span>
+            <span>Django</span>
+        </div>
+    </footer>
+    {% endblock %}
+
+    {% block scripts %}{% endblock %}
+
+    <!-- Flash auto-dismiss -->
+    <script>
+    (function() {
+        var flash = document.getElementById('flash-message');
+        if (flash) {
+            setTimeout(function() {
+                flash.style.transition = 'opacity 0.3s';
+                flash.style.opacity = '0';
+                setTimeout(function() { flash.remove(); }, 300);
+            }, 5000);
+        }
+    })();
+    </script>
+
+</body>
+</html>

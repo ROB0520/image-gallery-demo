@@ -1,0 +1,8 @@
+# Image Gallery — Django
+# Usage: pip install -r requirements.txt
+
+django>=5.1,<6.0
+mysqlclient>=2.2,<3.0
+python-dotenv>=1.0
+Pillow>=10.0  # For image dimension extraction (optional fallback)
+gunicorn
