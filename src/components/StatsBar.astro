@@ -1,0 +1,33 @@
+---
+export interface Props {
+  count: number
+  totalSize: number
+  appEnv: string
+}
+
+const { count, totalSize, appEnv } = Astro.props
+
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return `${Number.parseFloat((bytes / k ** i).toFixed(1))} ${sizes[i]}`
+}
+---
+
+<div class="bg-white border-b border-gray-100">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center gap-3 text-sm text-gray-500">
+    <span>{count} image{count !== 1 ? 's' : ''}</span>
+    <span class="w-1 h-1 rounded-full bg-gray-300" />
+    <span>{formatBytes(totalSize)} total</span>
+    {appEnv !== 'production' && (
+      <>
+        <span class="w-1 h-1 rounded-full bg-gray-300" />
+        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">
+          Dev mode
+        </span>
+      </>
+    )}
+  </div>
+</div>

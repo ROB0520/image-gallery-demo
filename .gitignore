@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.output/
+.data/
+.env
+.env.*
+uploads/**
+!uploads/.gitkeep
+data/images.json

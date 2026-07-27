@@ -1,0 +1,14 @@
+---
+export interface Props {
+  appName: string
+}
+
+const { appName } = Astro.props
+---
+
+<footer class="border-t border-gray-100 bg-white mt-auto">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-12 flex items-center justify-between text-xs text-gray-400">
+    <span>&copy; {new Date().getFullYear()} {appName}</span>
+    <span>Astro + React</span>
+  </div>
+</footer>

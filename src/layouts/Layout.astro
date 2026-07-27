@@ -1,0 +1,51 @@
+---
+import Header from '../components/Header.astro'
+import Footer from '../components/Footer.astro'
+import StatsBar from '../components/StatsBar.astro'
+import DbOfflineBanner from '../components/DbOfflineBanner.astro'
+import FlashMessage from '../components/FlashMessage'
+import { config } from '../lib/config'
+import { dbReady } from '../lib/db'
+import { jsonGetStats } from '../lib/store'
+import '../styles/globals.css'
+
+// Compute stats (server-side)
+let count = 0
+let totalSize = 0
+if (dbReady) {
+  const pool = (await import('../lib/db')).getPool()
+  try {
+    const [rows] = await pool!.query('SELECT COUNT(*) AS count, COALESCE(SUM(file_size),0) AS total_size FROM images')
+    const row = rows[0] as any
+    count = row.count
+    totalSize = row.total_size
+  } catch {
+    const stats = jsonGetStats()
+    count = stats.count
+    totalSize = stats.total_size
+  }
+} else {
+  const stats = jsonGetStats()
+  count = stats.count
+  totalSize = stats.total_size
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{config.app_name}</title>
+  </head>
+  <body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col">
+    <Header appName={config.app_name} />
+    <StatsBar count={count} totalSize={totalSize} appEnv={config.app_env} />
+    <DbOfflineBanner dbReady={dbReady} />
+    <FlashMessage client:load />
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-1 w-full">
+      <slot />
+    </main>
+    <Footer appName={config.app_name} />
+  </body>
+</html>
