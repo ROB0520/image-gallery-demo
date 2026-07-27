@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= appName %></title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-gray-100">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2 no-underline">
+        <svg class="w-6 h-6 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z" />
+        </svg>
+        <span class="text-lg font-bold text-gray-900"><%= appName %></span>
+      </a>
+      <nav class="flex items-center gap-1">
+        <a href="/"
+          class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors no-underline <%= currentPath === '/' ? 'bg-brand-50 text-brand-600' : 'text-gray-600 hover:bg-gray-100' %>">Gallery</a>
+        <a href="/upload"
+          class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors no-underline <%= currentPath === '/upload' ? 'bg-brand-50 text-brand-600' : 'text-gray-600 hover:bg-gray-100' %>">Upload</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Stats bar -->
+  <div class="bg-white border-b border-gray-100">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center gap-3 text-sm text-gray-500">
+      <span><%= stats.count %> image<%= stats.count !== 1 ? 's' : '' %></span>
+      <span class="w-1 h-1 rounded-full bg-gray-300"></span>
+      <span><%= formatBytes(stats.total_size) %> total</span>
+      <% if (appEnv !== 'production') { %>
+        <span class="w-1 h-1 rounded-full bg-gray-300"></span>
+        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">Dev mode</span>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- DB offline banner -->
+  <% if (!dbReady) { %>
+    <div class="bg-amber-50 border-b border-amber-200">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 text-sm text-amber-700">
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
+        </svg>
+        <span>Database unavailable — running in file-only mode.</span>
+      </div>
+    </div>
+  <% } %>
+
+  <!-- Flash message -->
+  <div id="flash" class="max-w-6xl mx-auto px-4 sm:px-6 pt-4" style="display:none"></div>
+
+  <!-- Main content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-1 w-full">
+    <%- body %>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-gray-100 bg-white mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-12 flex items-center justify-between text-xs text-gray-400">
+      <span>&copy; <%= new Date().getFullYear() %> <%= appName %></span>
+      <span>Express</span>
+    </div>
+  </footer>
+
+  <!-- Flash message script -->
+  <script>
+    (function() {
+      var params = new URLSearchParams(window.location.search);
+      var msg = params.get('success') || params.get('error');
+      if (msg) {
+        var el = document.getElementById('flash');
+        var isSuccess = !!params.get('success');
+        el.className = 'max-w-6xl mx-auto px-4 sm:px-6 pt-4';
+        el.innerHTML =
+          '<div class="px-4 py-3 rounded-lg text-sm font-medium flex items-center gap-2 ' +
+          (isSuccess ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200') +
+          '">' +
+          (isSuccess
+            ? '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>'
+            : '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>') +
+          '<span>' + msg + '</span></div>';
+        el.style.display = '';
+        setTimeout(function() {
+          el.style.display = 'none';
+          var url = new URL(window.location);
+          url.searchParams.delete('success');
+          url.searchParams.delete('error');
+          window.history.replaceState({}, '', url);
+        }, 5000);
+      }
+    })();
+  </script>
+</body>
+</html>
