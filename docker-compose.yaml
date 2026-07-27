@@ -1,0 +1,13 @@
+services:
+  server:
+    build:
+      context: .
+    volumes:
+      - uploads:/var/www/html/uploads
+      - data:/var/www/html/data
+    ports:
+      - 80
+    restart: unless-stopped
+volumes:
+  uploads:
+  data:

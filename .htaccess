@@ -1,0 +1,20 @@
+# ── Image Gallery — Apache Rewrite Rules ────────────────
+# Routes all clean URLs through index.php so the PHP router
+# can handle /upload, /view/{id}, /view/{id}/delete, etc.
+# ──────────────────────────────────────────────────────
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Deny direct access to the data directory
+    RewriteRule ^data/ - [F,L]
+
+    # Allow direct access to existing files and directories
+    # (e.g. /uploads/*, /index.php itself)
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Route everything else through the front controller
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
