@@ -1,0 +1,22 @@
+services:
+  server:
+    build:
+      context: .
+    volumes:
+      - uploads:/app/uploads
+      - data:/app/data
+      - "/etc/timezone:/etc/timezone:ro"
+      - "/etc/localtime:/etc/localtime:ro"
+    ports:
+      - 3000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 1m30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+      start_interval: 5s
+volumes:
+  uploads:
+  data:
