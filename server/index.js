@@ -5,7 +5,7 @@
  *   DATABASE_URL   MySQL connection string (default: mysql://gallery_user:gallery_pass@db:3306/gallery?charset=utf8mb4)
  *   APP_ENV        production | development (default: production)
  *   APP_NAME       Site title (default: Gallery)
- *   PORT           Express server port (default: 3001)
+ *   PORT           Express server port (default: 3000)
  *   UPLOAD_MAX_SIZE Max upload size string (default: 16M)
  *
  * DB unavailable → transparent fallback to JSON file storage (same as PHP version).
@@ -31,7 +31,7 @@ const config = {
   app_env:       process.env.APP_ENV      || 'production',
   app_name:      process.env.APP_NAME     || 'Gallery',
   upload_max:    process.env.UPLOAD_MAX_SIZE || '16M',
-  port:          parseInt(process.env.PORT || '3001', 10),
+  port:          parseInt(process.env.PORT || '3000', 10),
   upload_dir:    join(__dirname, '..', 'uploads'),
   data_dir:      join(__dirname, 'data'),
 };
