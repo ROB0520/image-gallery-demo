@@ -23,7 +23,7 @@ RUN npm ci --legacy-peer-deps
 
 # Copy the rest of the frontend
 COPY resources/ resources/
-COPY vite.config.js ./
+COPY vite.config.ts ./
 
 # Build frontend
 RUN npm run build
