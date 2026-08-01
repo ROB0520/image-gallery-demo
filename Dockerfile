@@ -1,35 +1,66 @@
-FROM unit:1.34.1-php8.3
-
-RUN apt update && apt install -y \
-    curl unzip git libicu-dev libzip-dev libpng-dev libjpeg-dev libfreetype6-dev libssl-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) pcntl opcache pdo pdo_mysql intl zip gd exif ftp bcmath \
-    && pecl install redis \
-    && docker-php-ext-enable redis
-
-RUN echo "opcache.enable=1" > /usr/local/etc/php/conf.d/custom.ini \
-    && echo "opcache.jit=tracing" >> /usr/local/etc/php/conf.d/custom.ini \
-    && echo "opcache.jit_buffer_size=256M" >> /usr/local/etc/php/conf.d/custom.ini \
-    && echo "memory_limit=512M" > /usr/local/etc/php/conf.d/custom.ini \
-    && echo "upload_max_filesize=64M" >> /usr/local/etc/php/conf.d/custom.ini \
-    && echo "post_max_size=64M" >> /usr/local/etc/php/conf.d/custom.ini
-
-COPY --from=composer:latest /usr/bin/composer /usr/local/bin/composer
+# === Stage 1: Build PHP & Composer Dependencies ===
+FROM php:8.3-fpm-alpine AS backend-builder
 
 WORKDIR /var/www/html
 
-RUN mkdir -p /var/www/html/storage /var/www/html/bootstrap/cache
+# Install required system extensions for Laravel
+RUN apk add --no-cache \
+    libpng-dev \
+    libjpeg-turbo-dev \
+    freetype-dev \
+    zip \
+    libzip-dev \
+    unzip \
+    git \
+    bash \
+    oniguruma-dev \
+    libxml2-dev
 
-RUN chown -R unit:unit /var/www/html/storage bootstrap/cache && chmod -R 775 /var/www/html/storage
+# Configure and install PHP extensions
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo_mysql mbstring zip ex pdo pcntl gd bcmath opcache
 
+# Copy Composer from the official image
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+# Copy application files
 COPY . .
 
-RUN chown -R unit:unit storage bootstrap/cache && chmod -R 775 storage bootstrap/cache
+# Run production-optimized Composer install
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-RUN composer install --prefer-dist --optimize-autoloader --no-interaction
+# === Stage 2: Build Frontend Assets ===
+FROM node:20-alpine AS frontend-builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
 
-COPY unit.json /docker-entrypoint.d/unit.json
+# === Stage 3: Final Production Image ===
+FROM php:8.3-fpm-alpine
 
-EXPOSE 8000
+WORKDIR /var/www/html
 
-CMD ["unitd", "--no-daemon"]
+# Install runtime dependencies only
+RUN apk add --no-cache libpng libjpeg-turbo freetype libzip zip unzip nginx supervisor
+
+# Copy PHP extensions from the backend-builder stage
+COPY --from=backend-builder /usr/local/lib/php/extensions /usr/local/lib/php/extensions
+COPY --from=backend-builder /usr/local/etc/php/conf.d /usr/local/etc/php/conf.d
+
+# Copy vendor and application source code
+COPY --from=backend-builder /var/www/html /var/www/html
+COPY --from=frontend-builder /app/public/build /var/www/html/public/build
+
+# Set proper ownership and permissions for Laravel directories
+RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
+    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+
+# Copy configuration files
+COPY ./docker/nginx.conf /etc/nginx/nginx.conf
+COPY ./docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+
+EXPOSE 80
+
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
