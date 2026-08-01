@@ -8,9 +8,6 @@ cmds = [
     "cp /assets/worker-*.conf /etc/supervisor/conf.d/",
     "cp /assets/supervisord.conf /etc/supervisord.conf",
     "chmod +x /assets/start.sh",
-    "cd /app",
-    "chmod -R 775 storage",
-    "chown -R www-data:www-data storage",
     "..."
 ]
 
@@ -20,6 +17,8 @@ cmd = '/assets/start.sh'
 [staticAssets]
 "start.sh" = '''
 #!/bin/bash
+
+mkdir -p /app/storage /app/bootstrap/cache
 
 # Ensure storage and bootstrap cache are writable by www-data
 chown -R www-data:www-data /app/storage /app/bootstrap/cache
