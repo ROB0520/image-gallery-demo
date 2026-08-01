@@ -1,66 +1,68 @@
-# === Stage 1: Build PHP & Composer Dependencies ===
-FROM php:8.3-fpm-alpine AS backend-builder
+# ============================================================
+# Base image - common for both dev and prod
+# ============================================================
+FROM serversideup/php:8.4.11-fpm-nginx-alpine3.21-v3.6.0 AS base
 
-WORKDIR /var/www/html
+USER root
+#Install any needed PHP extensions
+RUN install-php-extensions intl
+USER www-data
 
-# Install required system extensions for Laravel
-RUN apk add --no-cache \
-    libpng-dev \
-    libjpeg-turbo-dev \
-    freetype-dev \
-    zip \
-    libzip-dev \
-    unzip \
-    git \
-    bash \
-    oniguruma-dev \
-    libxml2-dev
+# ============================================================
+# Node builder (for Inertia/Vite assets) - only for production
+# ============================================================
+FROM node:22.19.0-alpine3.21 AS node-builder
 
-# Configure and install PHP extensions
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo_mysql mbstring zip ex pdo pcntl gd bcmath opcache
-
-# Copy Composer from the official image
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
-# Copy application files
-COPY . .
-
-# Run production-optimized Composer install
-RUN composer install --no-dev --optimize-autoloader --no-interaction
-
-# === Stage 2: Build Frontend Assets ===
-FROM node:20-alpine AS frontend-builder
 WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
+
+# Copy package files first for caching
+COPY package.json package-lock.json* pnpm-lock.yaml* yarn.lock* ./
+
+# Install deps
+RUN npm ci --legacy-peer-deps
+
+# Copy the rest of the frontend
+COPY resources/ resources/
+COPY vite.config.js ./
+
+# Build frontend
 RUN npm run build
 
-# === Stage 3: Final Production Image ===
-FROM php:8.3-fpm-alpine
+# ============================================================
+# Development stage (fixes host UID/GID permissions)
+# ============================================================
 
-WORKDIR /var/www/html
+FROM base AS development
 
-# Install runtime dependencies only
-RUN apk add --no-cache libpng libjpeg-turbo freetype libzip zip unzip nginx supervisor
+USER root
 
-# Copy PHP extensions from the backend-builder stage
-COPY --from=backend-builder /usr/local/lib/php/extensions /usr/local/lib/php/extensions
-COPY --from=backend-builder /usr/local/etc/php/conf.d /usr/local/etc/php/conf.d
+ARG USER_ID=1000
+ARG GROUP_ID=1000
 
-# Copy vendor and application source code
-COPY --from=backend-builder /var/www/html /var/www/html
-COPY --from=frontend-builder /app/public/build /var/www/html/public/build
+RUN docker-php-serversideup-set-id www-data $USER_ID:$GROUP_ID \
+    && docker-php-serversideup-set-file-permissions --owner $USER_ID:$GROUP_ID --service nginx
 
-# Set proper ownership and permissions for Laravel directories
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
-    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+USER www-data
 
-# Copy configuration files
-COPY ./docker/nginx.conf /etc/nginx/nginx.conf
-COPY ./docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+# ============================================================
+# Production stage
+# ============================================================
+FROM base AS production
 
-EXPOSE 80
+ENV PHP_OPCACHE_ENABLE=1
 
-CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+USER www-data
+
+COPY --chown=www-data:www-data composer.json composer.lock /var/www/html/
+
+#Exclude dev dependencies for production with --no-dev
+RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction
+
+COPY --chown=www-data:www-data . /var/www/html
+
+# Copy only the built assets from node stage
+COPY --from=node-builder /app/public/build /var/www/html/public/build
+
+# Now run scripts and autoloader generation
+RUN composer dump-autoload --optimize && \
+    composer run-script post-autoload-dump
