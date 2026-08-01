@@ -1,10 +1,50 @@
 services:
-    php:
-        build:
-            context: .
-            dockerfile: Dockerfile
-        volumes:
-            - .:/var/www/html
-        environment:
-            - AUTORUN_ENABLED=true
-            - PHP_OPCACHE_ENABLE=1
+  app:
+    build:
+      context: .
+      target: production
+    restart: unless-stopped
+    env_file:
+      - .env
+      - .env.production
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/up || exit 1"]
+      interval: 5s
+      timeout: 5s
+      start_period: 5s
+      retries: 5
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - demo-project-prod-data:/var/www/html/storage
+
+  queue:
+    build:
+      context: .
+      target: production
+    restart: unless-stopped
+    env_file:
+      - .env
+      - .env.production
+    environment:
+      - AUTORUN_ENABLED=false
+      - PHP_FPM_POOL_NAME=app_queue
+    command:
+      [
+        "php",
+        "/var/www/html/artisan",
+        "queue:work",
+        "--tries=3",
+        "--timeout=90",
+      ]
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "healthcheck-queue"]
+      start_period: 5s
+    volumes:
+      # Same volume as app
+      - demo-project-prod-data:/var/www/html/storage
+
+volumes:
+  demo-project-prod-data:
